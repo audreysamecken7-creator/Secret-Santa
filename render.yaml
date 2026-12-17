@@ -6,7 +6,7 @@ services:
     runtime: node
     region: frankfurt
     plan: free
-    buildCommand: npm ci --prefix frontend && npm run build --prefix frontend && npm ci --prefix backend --omit=dev
+    buildCommand: npm ci --prefix frontend --include=dev && npm run build --prefix frontend && npm ci --prefix backend --omit=dev
     startCommand: npm start --prefix backend
     healthCheckPath: /api/health
     envVars:
