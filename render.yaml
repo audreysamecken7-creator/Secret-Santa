@@ -33,11 +33,20 @@ services:
         sync: false
       - key: MAIL_QUEUE_KEY
         sync: false
+      # E-mails via Brevo (SMTP) : https://app.brevo.com → SMTP & API
       - key: EMAIL_PROVIDER
-        sync: false
+        value: smtp
+      - key: SMTP_HOST
+        value: smtp-relay.brevo.com
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_SECURE
+        value: "false"
       - key: EMAIL_FROM
         sync: false
-      - key: RESEND_API_KEY
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
         sync: false
 
 databases:
