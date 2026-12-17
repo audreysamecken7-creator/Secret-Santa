@@ -1,0 +1,31 @@
+{
+  "name": "secret-santa-backend",
+  "version": "1.0.0",
+  "description": "API du Secret Santa 2026 : tirage confidentiel, e-mails, révélation du 25 décembre",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.9"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env src/server.js",
+    "dev": "node --watch --env-file-if-exists=.env src/server.js",
+    "db:migrate": "node --env-file-if-exists=.env src/db/migrate.js",
+    "hash-password": "node scripts/hash-password.js",
+    "generate-key": "node scripts/generate-key.js",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "cookie-parser": "^1.4.7",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.6",
+    "helmet": "^9.0.0",
+    "nodemailer": "^10.6.7",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "supertest": "^7.3.2",
+    "vitest": "^5.1.2"
+  }
+}

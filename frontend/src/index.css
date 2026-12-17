@@ -1,0 +1,114 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-santa: #a51d2d;
+  --color-santa-dark: #7e1522;
+  --color-pine: #164b35;
+  --color-pine-deep: #0c2b1f;
+  --color-pine-night: #081d15;
+  --color-gold: #d6ad60;
+  --color-gold-light: #ecd3a0;
+  --color-cream: #fff8ed;
+  --color-ink: #1f2a24;
+
+  --font-display: 'Playfair Display Variable', Georgia, serif;
+  --font-sans: 'Inter Variable', system-ui, sans-serif;
+
+  --animate-twinkle: twinkle 2.4s ease-in-out infinite;
+  --animate-float: float 6s ease-in-out infinite;
+  --animate-wobble: wobble 2.8s ease-in-out infinite;
+  --animate-fade-up: fade-up 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-shimmer: shimmer 6s linear infinite;
+}
+
+@keyframes twinkle {
+  0%, 100% { opacity: 1; filter: drop-shadow(0 0 6px currentColor); }
+  50% { opacity: 0.35; filter: drop-shadow(0 0 1px currentColor); }
+}
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
+}
+@keyframes wobble {
+  0%, 70%, 100% { transform: rotate(0deg); }
+  75% { transform: rotate(-4deg); }
+  80% { transform: rotate(4deg); }
+  85% { transform: rotate(-3deg); }
+  90% { transform: rotate(2deg); }
+}
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(18px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes shimmer {
+  from { background-position: 0% 50%; }
+  to { background-position: 200% 50%; }
+}
+
+@layer base {
+  html { scroll-behavior: smooth; }
+  body {
+    @apply bg-pine-night font-sans text-cream antialiased;
+  }
+  ::selection { background: var(--color-gold); color: var(--color-pine-night); }
+}
+
+@layer components {
+  .night-sky {
+    background:
+      radial-gradient(1200px 600px at 50% -10%, rgba(214, 173, 96, 0.18), transparent 60%),
+      radial-gradient(900px 500px at 100% 100%, rgba(165, 29, 45, 0.18), transparent 60%),
+      linear-gradient(180deg, var(--color-pine-deep) 0%, var(--color-pine-night) 100%);
+  }
+  .gold-text {
+    background: linear-gradient(90deg, #b8893a, #f3dfb1, #d6ad60, #f3dfb1, #b8893a);
+    background-size: 200% auto;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: var(--animate-shimmer);
+  }
+  .glass-card {
+    @apply rounded-3xl border border-gold/25 bg-white/[0.04] shadow-2xl shadow-black/30 backdrop-blur-md;
+  }
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-full bg-santa px-7 py-3.5 font-semibold text-cream shadow-lg shadow-santa/30
+      ring-1 ring-gold/40 transition duration-300 hover:-translate-y-0.5 hover:bg-santa-dark hover:shadow-santa/50
+      focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold disabled:pointer-events-none disabled:opacity-50;
+  }
+  .btn-ghost {
+    @apply inline-flex items-center justify-center gap-2 rounded-full border border-gold/50 px-6 py-3 font-medium text-gold-light
+      transition hover:bg-gold/10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold disabled:opacity-50;
+  }
+  .field-label { @apply mb-1.5 block text-sm font-medium text-gold-light; }
+  .field-input {
+    @apply w-full rounded-xl border border-gold/30 bg-pine-night/60 px-4 py-3 text-cream placeholder:text-cream/35
+      outline-none transition focus:border-gold focus:ring-2 focus:ring-gold/30;
+  }
+  .field-error { @apply mt-1 text-sm text-red-300; }
+
+  /* Espace d'administration (fond crème) */
+  .adm-card { @apply rounded-2xl border border-pine/10 bg-white p-5 shadow-sm sm:p-6; }
+  .adm-label { @apply mb-1 block text-sm font-medium text-pine; }
+  .adm-input {
+    @apply w-full rounded-lg border border-pine/20 bg-white px-3 py-2.5 text-ink outline-none transition
+      focus:border-pine focus:ring-2 focus:ring-gold/40;
+  }
+  .adm-btn {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold transition
+      focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold disabled:pointer-events-none disabled:opacity-45;
+  }
+  .adm-btn-primary { @apply bg-pine text-cream hover:bg-pine-deep; }
+  .adm-btn-danger { @apply bg-santa text-cream hover:bg-santa-dark; }
+  .adm-btn-ghost { @apply border border-pine/25 text-pine hover:bg-pine/5; }
+  .adm-link { @apply text-sm font-medium text-pine underline-offset-2 hover:text-santa hover:underline disabled:opacity-40; }
+  .badge { @apply inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}

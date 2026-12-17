@@ -1,0 +1,47 @@
+# Blueprint Render : un service web (API + frontend compilé) + PostgreSQL.
+# Render → New → Blueprint → sélectionner ce dépôt.
+services:
+  - type: web
+    name: secret-santa-2026
+    runtime: node
+    region: frankfurt
+    plan: starter
+    buildCommand: npm ci --prefix frontend && npm run build --prefix frontend && npm ci --prefix backend --omit=dev
+    startCommand: npm start --prefix backend
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "22"
+      - key: SERVE_FRONTEND
+        value: "true"
+      - key: TRUST_PROXY
+        value: "1"
+      - key: APP_TIMEZONE
+        value: Europe/Paris
+      - key: DATABASE_URL
+        fromDatabase:
+          name: secret-santa-db
+          property: connectionString
+      # Secrets à saisir dans le tableau de bord Render (jamais dans ce fichier) :
+      - key: PUBLIC_BASE_URL
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD_HASH
+        sync: false
+      - key: MAIL_QUEUE_KEY
+        sync: false
+      - key: EMAIL_PROVIDER
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+
+databases:
+  - name: secret-santa-db
+    plan: basic-256mb
+    region: frankfurt
+    ipAllowList: []
