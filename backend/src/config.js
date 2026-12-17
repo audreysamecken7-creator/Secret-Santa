@@ -23,6 +23,18 @@ function parseTrustProxy(value, isProd) {
 }
 
 /**
+ * Nettoie une valeur secrète collée à la main dans un tableau de bord :
+ * espaces, guillemets et préfixe « NOM= » recopié par erreur.
+ */
+export function cleanSecret(value, name) {
+  if (typeof value !== 'string') return '';
+  let v = value.trim();
+  if (v.startsWith(`${name}=`)) v = v.slice(name.length + 1).trim();
+  if ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'"))) v = v.slice(1, -1).trim();
+  return v;
+}
+
+/**
  * Charge et valide la configuration. Lève une erreur listant tout ce qui manque,
  * afin qu'un serveur mal configuré ne démarre jamais à moitié.
  */
@@ -32,9 +44,15 @@ export function loadConfig(env = process.env) {
   const errors = [];
 
   let mailQueueKey = null;
-  if (env.MAIL_QUEUE_KEY) {
-    mailQueueKey = Buffer.from(env.MAIL_QUEUE_KEY, 'base64');
-    if (mailQueueKey.length !== 32) errors.push('MAIL_QUEUE_KEY doit encoder exactement 32 octets en base64 (npm run generate-key).');
+  const rawKey = cleanSecret(env.MAIL_QUEUE_KEY, 'MAIL_QUEUE_KEY');
+  if (rawKey) {
+    mailQueueKey = Buffer.from(rawKey, 'base64');
+    if (mailQueueKey.length !== 32) {
+      errors.push(
+        `MAIL_QUEUE_KEY doit encoder exactement 32 octets en base64 (npm run generate-key) : ` +
+          `valeur reçue de ${rawKey.length} caractères (${mailQueueKey.length} octets), attendu 44 caractères se terminant par « = ».`,
+      );
+    }
   } else {
     errors.push('MAIL_QUEUE_KEY est obligatoire (npm run generate-key).');
   }
@@ -55,7 +73,7 @@ export function loadConfig(env = process.env) {
 
     admin: {
       email: (env.ADMIN_EMAIL || '').trim().toLowerCase(),
-      passwordHash: env.ADMIN_PASSWORD_HASH || '',
+      passwordHash: cleanSecret(env.ADMIN_PASSWORD_HASH, 'ADMIN_PASSWORD_HASH'),
       sessionHours: int(env.ADMIN_SESSION_HOURS, 8),
     },
 
