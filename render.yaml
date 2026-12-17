@@ -5,7 +5,7 @@ services:
     name: secret-santa-2026
     runtime: node
     region: frankfurt
-    plan: starter
+    plan: free
     buildCommand: npm ci --prefix frontend && npm run build --prefix frontend && npm ci --prefix backend --omit=dev
     startCommand: npm start --prefix backend
     healthCheckPath: /api/health
@@ -51,6 +51,6 @@ services:
 
 databases:
   - name: secret-santa-db
-    plan: basic-256mb
+    plan: free
     region: frankfurt
     ipAllowList: []
