@@ -33,20 +33,13 @@ services:
         sync: false
       - key: MAIL_QUEUE_KEY
         sync: false
-      # E-mails via Brevo (SMTP) : https://app.brevo.com → SMTP & API
+      # E-mails via l'API HTTP de Brevo (le plan gratuit de Render bloque le SMTP).
+      # https://app.brevo.com → SMTP & API → Clés API
       - key: EMAIL_PROVIDER
-        value: smtp
-      - key: SMTP_HOST
-        value: smtp-relay.brevo.com
-      - key: SMTP_PORT
-        value: "587"
-      - key: SMTP_SECURE
-        value: "false"
+        value: brevo
       - key: EMAIL_FROM
         sync: false
-      - key: SMTP_USER
-        sync: false
-      - key: SMTP_PASS
+      - key: BREVO_API_KEY
         sync: false
 
 databases:

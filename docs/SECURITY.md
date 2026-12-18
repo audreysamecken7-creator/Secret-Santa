@@ -97,7 +97,7 @@ Aucune solution purement logicielle ne protège contre la personne qui **contrô
 |---|---|---|
 | `ADMIN_PASSWORD_HASH` | Connexion admin | Généré par `npm run hash-password`. Seul le hash est stocké |
 | `MAIL_QUEUE_KEY` | File d'envoi temporaire | `npm run generate-key`. Ne pas la changer pendant les envois. Peut être remplacée une fois tous les e-mails « Envoyé » |
-| `RESEND_API_KEY` / `SMTP_PASS` | Envoi d'e-mails | Compte détenu par une personne neutre (voir 3.2) |
+| `BREVO_API_KEY` / `RESEND_API_KEY` / `SMTP_PASS` | Envoi d'e-mails | Compte détenu par une personne neutre (voir 3.2) |
 | `DATABASE_URL` | Base | Base privée (`ipAllowList: []` sur Render) |
 
 Les secrets sont lus depuis les variables d'environnement, ne sont jamais versionnés (`.gitignore`) et ne sont jamais renvoyés par l'API.

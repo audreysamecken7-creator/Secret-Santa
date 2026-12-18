@@ -84,6 +84,7 @@ export function loadConfig(env = process.env) {
       from: env.EMAIL_FROM || '',
       replyTo: env.EMAIL_REPLY_TO || '',
       resendApiKey: env.RESEND_API_KEY || '',
+      brevoApiKey: cleanSecret(env.BREVO_API_KEY, 'BREVO_API_KEY'),
       smtp: {
         host: env.SMTP_HOST || '',
         port: int(env.SMTP_PORT, 587),
@@ -122,7 +123,8 @@ export function loadConfig(env = process.env) {
   }
 
   if (!isTest) {
-    if (!['resend', 'smtp'].includes(config.mail.provider)) errors.push('EMAIL_PROVIDER doit valoir "resend" ou "smtp".');
+    if (!['brevo', 'resend', 'smtp'].includes(config.mail.provider)) errors.push('EMAIL_PROVIDER doit valoir "brevo", "resend" ou "smtp".');
+    if (config.mail.provider === 'brevo' && !config.mail.brevoApiKey) errors.push('BREVO_API_KEY est obligatoire avec EMAIL_PROVIDER=brevo (Brevo → SMTP & API → Clés API).');
     if (!config.mail.from) errors.push('EMAIL_FROM est obligatoire.');
     if (config.mail.provider === 'resend' && !config.mail.resendApiKey) errors.push('RESEND_API_KEY est obligatoire avec EMAIL_PROVIDER=resend.');
     if (config.mail.provider === 'smtp' && !config.mail.smtp.host) errors.push('SMTP_HOST est obligatoire avec EMAIL_PROVIDER=smtp.');

@@ -74,7 +74,7 @@ function ParticipantForm({ initial, onCancel, onSaved, notify }) {
         v === 'sent'
           ? 'Participant enregistré. Un lien de confirmation lui a été envoyé.'
           : v === 'failed'
-            ? 'Participant enregistré, mais l\'e-mail de confirmation n\'a pas pu partir.'
+            ? `Participant enregistré, mais l'e-mail de confirmation n'a pas pu partir${res.verificationError ? ` : ${res.verificationError}` : '.'}`
             : 'Participant enregistré.',
         v === 'failed' ? 'error' : 'ok',
       );

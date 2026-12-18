@@ -4,7 +4,7 @@ Application web de Secret Santa à **tirage confidentiel** : l'organisatrice gè
 
 - **Frontend** : React 19 + Vite + Tailwind CSS v4 (`frontend/`)
 - **Backend** : Node.js 22+ + Express 5 + PostgreSQL (`backend/`)
-- **E-mails** : Resend ou SMTP (Brevo, OVH…)
+- **E-mails** : Brevo ou Resend (API HTTP), ou SMTP (Mailpit en local, OVH…)
 - **Sécurité et limites** : voir [docs/SECURITY.md](docs/SECURITY.md)
 
 ---
@@ -96,7 +96,7 @@ cd backend
 npm test
 ```
 
-57 tests couvrent :
+59 tests couvrent :
 
 - **le tirage** : dérangement valide pour n = 2 à 60, test d'uniformité du khi², homonymes ;
 - **la cryptographie** : déchiffrement uniquement avec le bon code, liaison au donneur, taille constante, hachage scrypt ;
@@ -119,9 +119,9 @@ Le backend sert aussi le frontend compilé. Tout est sur la même origine : cook
 
 1. Pousser le projet sur GitHub ou GitLab.
 2. Render → **New → Blueprint** → choisir le dépôt. `render.yaml` crée le service web et la base PostgreSQL (privée).
-3. Renseigner les secrets demandés : `PUBLIC_BASE_URL` (ex. `https://secret-santa-2026.onrender.com` ou votre domaine), `ADMIN_EMAIL`, `ADMIN_PASSWORD_HASH`, `MAIL_QUEUE_KEY`, `EMAIL_PROVIDER`, `EMAIL_FROM`, `RESEND_API_KEY`.
+3. Renseigner les secrets demandés : `PUBLIC_BASE_URL` (ex. `https://secret-santa-2026.onrender.com` ou votre domaine), `ADMIN_EMAIL`, `ADMIN_PASSWORD_HASH`, `MAIL_QUEUE_KEY`, `EMAIL_FROM` (adresse d'un expéditeur validé chez Brevo), `BREVO_API_KEY`. Le plan gratuit de Render bloque le SMTP sortant : passer par l'API HTTP (`EMAIL_PROVIDER=brevo` ou `resend`).
 4. Déployer. Le schéma s'applique au démarrage. Vérifier `https://…/api/health`.
-5. Chez Resend : vérifier le domaine d'envoi (SPF/DKIM) et **laisser désactivé le suivi des clics**, qui réécrirait les liens.
+5. Chez Brevo : valider l'expéditeur (Expéditeurs, domaines et IP dédiées) ; idéalement authentifier le domaine (SPF/DKIM) pour éviter les indésirables. Chez Resend : vérifier le domaine d'envoi. Dans les deux cas, **laisser désactivé le suivi des clics**, qui réécrirait les liens.
 
 Railway fonctionne de la même façon : un service Node avec la même commande de build et de démarrage, et un plugin PostgreSQL. Avec une connexion externe, ajouter `DATABASE_SSL=true`.
 

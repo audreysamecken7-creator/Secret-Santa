@@ -90,11 +90,16 @@ export function createParticipantService({ db, mailer, config, logger, checkMx, 
     return rows.map(toAdminView);
   }
 
-  async function sendVerification(row, { force = false } = {}) {
-    if (row.email_verified_at) return 'already_verified';
+  async function sendVerification(row, options) {
+    return (await sendVerificationDetailed(row, options)).status;
+  }
+
+  /** Comme sendVerification, avec la raison courte d'un échec (code SMTP/HTTP, jamais le contenu). */
+  async function sendVerificationDetailed(row, { force = false } = {}) {
+    if (row.email_verified_at) return { status: 'already_verified' };
     const now = clock.now();
     if (!force && row.verification_sent_at && now - new Date(row.verification_sent_at) < RESEND_THROTTLE_MS) {
-      return 'throttled';
+      return { status: 'throttled' };
     }
     const token = randomToken(32);
     await db.query(
@@ -106,10 +111,10 @@ export function createParticipantService({ db, mailer, config, logger, checkMx, 
     try {
       await mailer.send({ to: row.email, ...verificationEmail({ firstName: row.first_name, verifyUrl }) });
       logger.info('mail.verification.sent', { participantId: row.id });
-      return 'sent';
+      return { status: 'sent' };
     } catch (err) {
       logger.warn('mail.verification.failed', { participantId: row.id, reason: err.message });
-      return 'failed';
+      return { status: 'failed', error: err.message };
     }
   }
 
@@ -131,9 +136,9 @@ export function createParticipantService({ db, mailer, config, logger, checkMx, 
     const data = validateParticipantInput(input);
     const mx = await checkDomain(data.email);
     const row = await insert(data, 'admin', mx);
-    const verification = sendVerificationEmail ? await sendVerification(row, { force: true }) : 'not_sent';
+    const sent = sendVerificationEmail ? await sendVerificationDetailed(row, { force: true }) : { status: 'not_sent' };
     logger.info('participant.created', { participantId: row.id, source: 'admin' });
-    return { participant: toAdminView(await findById(row.id)), verification };
+    return { participant: toAdminView(await findById(row.id)), verification: sent.status, verificationError: sent.error ?? null };
   }
 
   async function update(id, input) {
@@ -165,6 +170,7 @@ export function createParticipantService({ db, mailer, config, logger, checkMx, 
       throw duplicateError(err);
     }
     let verification = null;
+    let verificationError = null;
     if (emailChanged) {
       // Prévenir l'ancienne adresse : une redirection silencieuse des e-mails serait détectée.
       try {
@@ -175,10 +181,10 @@ export function createParticipantService({ db, mailer, config, logger, checkMx, 
       } catch (err) {
         logger.warn('mail.email_changed_notice.failed', { participantId: id, reason: err.message });
       }
-      verification = await sendVerification(await findById(id), { force: true });
+      ({ status: verification, error: verificationError = null } = await sendVerificationDetailed(await findById(id), { force: true }));
     }
     logger.info('participant.updated', { participantId: id, emailChanged });
-    return { participant: toAdminView(await findById(id)), verification };
+    return { participant: toAdminView(await findById(id)), verification, verificationError };
   }
 
   async function remove(id) {
@@ -241,9 +247,9 @@ export function createParticipantService({ db, mailer, config, logger, checkMx, 
     await assertNotDrawn();
     const row = await findById(id);
     if (row.email_verified_at) throw new AppError(409, 'ALREADY_VERIFIED', 'Cette adresse est déjà confirmée.');
-    const result = await sendVerification(row);
+    const { status: result, error } = await sendVerificationDetailed(row);
     if (result === 'throttled') throw new AppError(429, 'THROTTLED', 'Un e-mail vient déjà d\'être envoyé. Réessaie dans une minute.');
-    if (result === 'failed') throw new AppError(502, 'MAIL_FAILED', 'L\'envoi de l\'e-mail de confirmation a échoué.');
+    if (result === 'failed') throw new AppError(502, 'MAIL_FAILED', `L'envoi de l'e-mail de confirmation a échoué : ${error}`);
     return toAdminView(await findById(id));
   }
 
