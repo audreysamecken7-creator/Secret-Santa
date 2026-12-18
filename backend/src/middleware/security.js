@@ -54,7 +54,6 @@ export function createRateLimiters() {
     login: limiter(15 * 60 * 1000, 5, 'Trop de tentatives de connexion. Réessaie dans 15 minutes.', { skipSuccessfulRequests: true }),
     reveal: limiter(15 * 60 * 1000, 20, 'Trop de tentatives. Réessaie dans quelques minutes.'),
     register: limiter(60 * 60 * 1000, 10, 'Trop d\'inscriptions depuis cette connexion. Réessaie plus tard.'),
-    confirm: limiter(60 * 60 * 1000, 30, 'Trop de tentatives. Réessaie plus tard.'),
     admin: limiter(15 * 60 * 1000, 600, 'Trop de requêtes.'),
   };
 }

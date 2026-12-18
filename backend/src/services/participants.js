@@ -1,15 +1,12 @@
 import { AppError } from '../lib/errors.js';
-import { randomToken, sha256Hex, timingSafeEqualStrings } from '../lib/crypto.js';
+import { timingSafeEqualStrings } from '../lib/crypto.js';
 import { cleanName, isValidEmail, normalizeEmail, parseParticipantList } from '../lib/validation.js';
-import { emailChangedNotice, maskEmail, verificationEmail } from '../lib/emailTemplates.js';
+import { emailChangedNotice, maskEmail } from '../lib/emailTemplates.js';
 import { getDrawState } from './settings.js';
 
-const VERIFY_TTL_MS = 72 * 3600 * 1000;
-const RESEND_THROTTLE_MS = 60 * 1000;
 const MAX_IMPORT_ROWS = 500;
 
-const PUBLIC_COLUMNS = `p.id, p.first_name, p.last_name, p.email, p.email_normalized, p.email_verified_at, p.mx_status, p.source,
-  p.verification_sent_at, p.created_at,
+const PUBLIC_COLUMNS = `p.id, p.first_name, p.last_name, p.email, p.email_normalized, p.mx_status, p.source, p.created_at,
   o.status AS mail_status, o.attempts AS mail_attempts, o.last_error AS mail_error,
   o.last_attempt_at AS mail_last_attempt_at, o.sent_at AS mail_sent_at`;
 
@@ -20,11 +17,8 @@ function toAdminView(row) {
     firstName: row.first_name,
     lastName: row.last_name,
     email: row.email,
-    emailVerified: Boolean(row.email_verified_at),
-    emailVerifiedAt: row.email_verified_at,
     mxStatus: row.mx_status,
     source: row.source,
-    verificationSentAt: row.verification_sent_at,
     createdAt: row.created_at,
     mail: row.mail_status
       ? {
@@ -90,40 +84,13 @@ export function createParticipantService({ db, mailer, config, logger, checkMx, 
     return rows.map(toAdminView);
   }
 
-  async function sendVerification(row, options) {
-    return (await sendVerificationDetailed(row, options)).status;
-  }
-
-  /** Comme sendVerification, avec la raison courte d'un échec (code SMTP/HTTP, jamais le contenu). */
-  async function sendVerificationDetailed(row, { force = false } = {}) {
-    if (row.email_verified_at) return { status: 'already_verified' };
-    const now = clock.now();
-    if (!force && row.verification_sent_at && now - new Date(row.verification_sent_at) < RESEND_THROTTLE_MS) {
-      return { status: 'throttled' };
-    }
-    const token = randomToken(32);
-    await db.query(
-      `UPDATE participants SET verification_token_hash = $2, verification_expires_at = $3, verification_sent_at = $4
-       WHERE id = $1 AND email_verified_at IS NULL`,
-      [row.id, sha256Hex(token), new Date(now.getTime() + VERIFY_TTL_MS), now],
-    );
-    const verifyUrl = `${config.publicBaseUrl}/confirmer#token=${token}`;
-    try {
-      await mailer.send({ to: row.email, ...verificationEmail({ firstName: row.first_name, verifyUrl }) });
-      logger.info('mail.verification.sent', { participantId: row.id });
-      return { status: 'sent' };
-    } catch (err) {
-      logger.warn('mail.verification.failed', { participantId: row.id, reason: err.message });
-      return { status: 'failed', error: err.message };
-    }
-  }
-
+  /** Pas d'étape de confirmation : un participant ajouté est inscrit définitivement. */
   async function insert(data, source, mxStatus) {
     try {
       const { rows } = await db.query(
-        `INSERT INTO participants (first_name, last_name, email, email_normalized, mx_status, source)
-         VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
-        [data.firstName, data.lastName, data.email, data.emailNormalized, mxStatus, source],
+        `INSERT INTO participants (first_name, last_name, email, email_normalized, mx_status, source, email_verified_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+        [data.firstName, data.lastName, data.email, data.emailNormalized, mxStatus, source, clock.now()],
       );
       return findById(rows[0].id);
     } catch (err) {
@@ -131,14 +98,13 @@ export function createParticipantService({ db, mailer, config, logger, checkMx, 
     }
   }
 
-  async function create(input, { sendVerificationEmail = true } = {}) {
+  async function create(input) {
     await assertNotDrawn();
     const data = validateParticipantInput(input);
     const mx = await checkDomain(data.email);
     const row = await insert(data, 'admin', mx);
-    const sent = sendVerificationEmail ? await sendVerificationDetailed(row, { force: true }) : { status: 'not_sent' };
     logger.info('participant.created', { participantId: row.id, source: 'admin' });
-    return { participant: toAdminView(await findById(row.id)), verification: sent.status, verificationError: sent.error ?? null };
+    return { participant: toAdminView(row) };
   }
 
   async function update(id, input) {
@@ -155,8 +121,7 @@ export function createParticipantService({ db, mailer, config, logger, checkMx, 
       if (emailChanged) {
         await db.query(
           `UPDATE participants SET first_name = $2, last_name = $3, email = $4, email_normalized = $5, mx_status = $6,
-             email_verified_at = NULL, verification_token_hash = NULL, verification_expires_at = NULL,
-             verification_sent_at = NULL, updated_at = now()
+             updated_at = now()
            WHERE id = $1`,
           [id, data.firstName, data.lastName, data.email, data.emailNormalized, mx],
         );
@@ -169,8 +134,6 @@ export function createParticipantService({ db, mailer, config, logger, checkMx, 
     } catch (err) {
       throw duplicateError(err);
     }
-    let verification = null;
-    let verificationError = null;
     if (emailChanged) {
       // Prévenir l'ancienne adresse : une redirection silencieuse des e-mails serait détectée.
       try {
@@ -181,10 +144,9 @@ export function createParticipantService({ db, mailer, config, logger, checkMx, 
       } catch (err) {
         logger.warn('mail.email_changed_notice.failed', { participantId: id, reason: err.message });
       }
-      ({ status: verification, error: verificationError = null } = await sendVerificationDetailed(await findById(id), { force: true }));
     }
     logger.info('participant.updated', { participantId: id, emailChanged });
-    return { participant: toAdminView(await findById(id)), verification, verificationError };
+    return { participant: toAdminView(await findById(id)) };
   }
 
   async function remove(id) {
@@ -208,9 +170,8 @@ export function createParticipantService({ db, mailer, config, logger, checkMx, 
         if (!mxCache.has(domain)) mxCache.set(domain, await checkMx(data.email));
         const mx = mxCache.get(domain);
         if (mx === 'invalid') throw new AppError(422, 'VALIDATION', 'Le domaine de cette adresse ne reçoit pas d\'e-mails.');
-        const created = await insert(data, 'admin', mx);
-        const verification = await sendVerification(created, { force: true });
-        results.push({ line: row.line, status: 'added', name: `${data.firstName} ${data.lastName}`, verification });
+        await insert(data, 'admin', mx);
+        results.push({ line: row.line, status: 'added', name: `${data.firstName} ${data.lastName}` });
       } catch (err) {
         if (!(err instanceof AppError)) throw err;
         const detail = err.details ? Object.values(err.details).join(' ') : err.message;
@@ -221,36 +182,18 @@ export function createParticipantService({ db, mailer, config, logger, checkMx, 
     return results;
   }
 
-  /** « Vérifier les adresses e-mail » : nouveau contrôle DNS + lien de confirmation aux non-confirmés. */
+  /** « Vérifier les adresses e-mail » : nouveau contrôle DNS (le domaine reçoit-il des e-mails ?). */
   async function verifyAll() {
     await assertNotDrawn();
-    const { rows } = await db.query(`SELECT ${PUBLIC_COLUMNS} FROM participants p LEFT JOIN mail_outbox o ON o.participant_id = p.id ORDER BY p.id`);
-    const summary = { checked: 0, mxInvalid: 0, verificationSent: 0, verificationFailed: 0, alreadyVerified: 0, throttled: 0 };
+    const { rows } = await db.query('SELECT id, email, mx_status FROM participants ORDER BY id');
+    const summary = { checked: 0, mxInvalid: 0 };
     for (const row of rows) {
       summary.checked++;
       const mx = await checkMx(row.email);
       if (mx !== row.mx_status) await db.query('UPDATE participants SET mx_status = $2 WHERE id = $1', [row.id, mx]);
       if (mx === 'invalid') summary.mxInvalid++;
-      if (row.email_verified_at) {
-        summary.alreadyVerified++;
-        continue;
-      }
-      const result = await sendVerification(row);
-      if (result === 'sent') summary.verificationSent++;
-      else if (result === 'failed') summary.verificationFailed++;
-      else if (result === 'throttled') summary.throttled++;
     }
     return summary;
-  }
-
-  async function resendVerification(id) {
-    await assertNotDrawn();
-    const row = await findById(id);
-    if (row.email_verified_at) throw new AppError(409, 'ALREADY_VERIFIED', 'Cette adresse est déjà confirmée.');
-    const { status: result, error } = await sendVerificationDetailed(row);
-    if (result === 'throttled') throw new AppError(429, 'THROTTLED', 'Un e-mail vient déjà d\'être envoyé. Réessaie dans une minute.');
-    if (result === 'failed') throw new AppError(502, 'MAIL_FAILED', `L'envoi de l'e-mail de confirmation a échoué : ${error}`);
-    return toAdminView(await findById(id));
   }
 
   /** Inscription publique. Réponse identique que l'adresse existe ou non. */
@@ -264,44 +207,19 @@ export function createParticipantService({ db, mailer, config, logger, checkMx, 
       throw new AppError(403, 'BAD_REGISTRATION_CODE', 'Code d\'invitation incorrect.');
     }
     const data = validateParticipantInput(input);
-    const { rows } = await db.query(
-      `SELECT ${PUBLIC_COLUMNS} FROM participants p LEFT JOIN mail_outbox o ON o.participant_id = p.id
-       WHERE p.email_normalized = $1`,
-      [data.emailNormalized],
-    );
-    if (rows[0]) {
-      if (!rows[0].email_verified_at) await sendVerification(rows[0]);
-      return;
-    }
+    const { rows } = await db.query('SELECT id FROM participants WHERE email_normalized = $1', [data.emailNormalized]);
+    if (rows[0]) return;
     const mx = await checkDomain(data.email);
     const created = await insert(data, 'self', mx);
-    await sendVerification(created, { force: true });
     logger.info('participant.created', { participantId: created.id, source: 'self' });
-  }
-
-  async function confirmEmail(token) {
-    if (typeof token !== 'string' || token.length < 20 || token.length > 100) {
-      throw new AppError(400, 'INVALID_TOKEN', 'Lien de confirmation invalide.');
-    }
-    const { rows } = await db.query(
-      `UPDATE participants SET email_verified_at = $2, verification_token_hash = NULL, verification_expires_at = NULL
-       WHERE verification_token_hash = $1 AND verification_expires_at > $2 AND email_verified_at IS NULL
-       RETURNING first_name`,
-      [sha256Hex(token), clock.now()],
-    );
-    if (!rows[0]) throw new AppError(400, 'INVALID_TOKEN', 'Ce lien de confirmation est invalide ou a expiré.');
-    return { firstName: rows[0].first_name };
   }
 
   async function counts() {
     const { rows } = await db.query(
-      `SELECT count(*)::int AS total,
-              count(email_verified_at)::int AS verified,
-              count(*) FILTER (WHERE mx_status = 'invalid')::int AS mx_invalid
-       FROM participants`,
+      `SELECT count(*)::int AS total, count(*) FILTER (WHERE mx_status = 'invalid')::int AS mx_invalid FROM participants`,
     );
-    return { total: rows[0].total, verified: rows[0].verified, unverified: rows[0].total - rows[0].verified, mxInvalid: rows[0].mx_invalid };
+    return { total: rows[0].total, mxInvalid: rows[0].mx_invalid };
   }
 
-  return { list, create, update, remove, importList, verifyAll, resendVerification, register, confirmEmail, counts };
+  return { list, create, update, remove, importList, verifyAll, register, counts };
 }

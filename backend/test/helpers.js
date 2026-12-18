@@ -69,10 +69,6 @@ export async function loginAdmin(agent) {
   if (res.status !== 200) throw new Error(`login failed ${res.status}`);
 }
 
-export function tokenFromMail(message) {
-  return message.text.match(/#token=([A-Za-z0-9_-]+)/)[1];
-}
-
 export function codeFromMail(message) {
   return message.text.match(/code de révélation : ([0-9A-Z-]+)/)[1];
 }
@@ -81,14 +77,11 @@ export function receiverFromMail(message) {
   return message.text.match(/🎁 (.+)\n/)[1];
 }
 
-/** Ajoute des participants via l'API admin puis confirme leurs adresses. */
-export async function addVerifiedParticipants(ctx, people) {
+/** Ajoute des participants via l'API admin (inscription immédiate, sans confirmation). */
+export async function addParticipants(ctx, people) {
   for (const p of people) {
     const res = await send(ctx.agent, 'post', '/api/admin/participants').send(p);
     if (res.status !== 201) throw new Error(`add failed ${res.status} ${JSON.stringify(res.body)}`);
-    const mail = [...ctx.mailer.sent].reverse().find((m) => m.to === p.email);
-    const confirm = await send(ctx.app, 'post', '/api/confirm-email').send({ token: tokenFromMail(mail) });
-    if (confirm.status !== 200) throw new Error('confirm failed');
   }
 }
 

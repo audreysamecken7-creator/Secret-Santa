@@ -35,7 +35,7 @@ export function adminRouter({ db, config, services, auth, limiters }) {
     const blockers = [];
     if (!draw.done) {
       if (participants.total < config.draw.minParticipants) blockers.push(`Il faut au moins ${config.draw.minParticipants} participants.`);
-      if (participants.unverified > 0) blockers.push(`${participants.unverified} adresse(s) e-mail non confirmée(s).`);
+      if (participants.mxInvalid > 0) blockers.push(`${participants.mxInvalid} adresse(s) e-mail dont le domaine ne reçoit pas d'e-mails.`);
     }
     res.json({
       participants,
@@ -59,7 +59,7 @@ export function adminRouter({ db, config, services, auth, limiters }) {
   });
 
   router.post('/participants', async (req, res) => {
-    const result = await services.participants.create(req.body ?? {}, { sendVerificationEmail: req.body?.sendVerification !== false });
+    const result = await services.participants.create(req.body ?? {});
     res.status(201).json(result);
   });
 
@@ -70,10 +70,6 @@ export function adminRouter({ db, config, services, auth, limiters }) {
 
   router.post('/participants/verify', async (req, res) => {
     res.json({ summary: await services.participants.verifyAll() });
-  });
-
-  router.post('/participants/:id/verification', async (req, res) => {
-    res.json({ participant: await services.participants.resendVerification(parseId(req.params.id)) });
   });
 
   router.patch('/participants/:id', async (req, res) => {

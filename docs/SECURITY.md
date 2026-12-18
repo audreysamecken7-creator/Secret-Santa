@@ -59,10 +59,10 @@ Protections : 5 codes faux entraînent un verrouillage de 15 minutes, doublé à
 
 ### 2.6 Intégrité des adresses e-mail
 
-- Chaque adresse est vérifiée par un lien de confirmation à usage unique, valable 72 h. Le jeton est stocké sous forme de hash SHA-256 et transmis dans le fragment `#` de l'URL, qui n'apparaît dans aucun journal serveur.
-- Le tirage est **bloqué** tant qu'une adresse n'est pas confirmée.
-- Si l'organisatrice modifie une adresse, **l'ancienne adresse est prévenue** et la confirmation est annulée. Rediriger discrètement l'e-mail d'un participant vers sa propre boîte serait donc remarqué.
-- Après le tirage, aucune adresse ne peut être modifiée. Une relance part toujours vers l'adresse confirmée.
+- Par choix de l'organisatrice, **il n'y a pas d'étape de confirmation** : un participant ajouté (par l'admin ou par l'inscription publique) est inscrit définitivement. Seul le domaine de l'adresse est contrôlé (DNS MX).
+- **Limite assumée :** une faute de frappe dans une adresse n'est détectée que si l'envoi du tirage échoue ; sinon la personne ne reçoit pas son code. Les adresses doivent donc être relues avant le tirage. De même, rien n'empêche techniquement l'organisatrice de saisir sa propre adresse à la place de celle d'un participant ; le participant s'en apercevrait en ne recevant aucun e-mail.
+- Si l'organisatrice modifie une adresse, **l'ancienne adresse est prévenue**. Rediriger discrètement l'e-mail d'un participant vers sa propre boîte serait donc remarqué.
+- Après le tirage, aucune adresse ne peut être modifiée. Une relance part toujours vers l'adresse enregistrée.
 
 ### 2.7 Sécurité applicative
 

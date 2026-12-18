@@ -32,15 +32,11 @@ export function createDrawService({ db, config, clock, logger, outbox }) {
       if (state.drawn_at) throw new AppError(409, 'DRAW_ALREADY_DONE', 'Le tirage a déjà été effectué. Il ne peut pas être refait.');
 
       const people = (
-        await tx.query('SELECT id, first_name, last_name, email_verified_at FROM participants ORDER BY id FOR UPDATE')
+        await tx.query('SELECT id, first_name, last_name FROM participants ORDER BY id FOR UPDATE')
       ).rows;
 
       if (people.length < config.draw.minParticipants) {
         throw new AppError(422, 'NOT_ENOUGH_PARTICIPANTS', `Il faut au moins ${config.draw.minParticipants} participants pour lancer le tirage.`);
-      }
-      const unverified = people.filter((p) => !p.email_verified_at).length;
-      if (unverified) {
-        throw new AppError(422, 'EMAILS_NOT_VERIFIED', `${unverified} participant(s) n'ont pas encore confirmé leur adresse e-mail.`);
       }
 
       const names = buildDisplayNames(people);

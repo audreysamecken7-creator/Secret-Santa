@@ -88,25 +88,6 @@ Conserve précieusement cet e-mail : ce code est la seule clé capable de déchi
   return { subject, html, text };
 }
 
-export function verificationEmail({ firstName, verifyUrl }) {
-  const subject = '🎄 Confirme ta participation au Secret Santa 2026';
-  const html = layout({
-    preheader: 'Un clic pour confirmer ton adresse e-mail.',
-    body: `
-<p style="margin:0 0 14px;font-family:Georgia,serif;font-size:24px;color:${C.red};">Bonjour ${escapeHtml(firstName)} !</p>
-<p style="margin:0 0 10px;">Tu as été inscrit(e) au <strong>Secret Santa 2026</strong>. Pour que le Père Noël puisse t'écrire le jour du tirage, confirme ton adresse e-mail :</p>
-${button(verifyUrl, 'Je confirme ma participation')}
-<p style="margin:0;font-size:13px;color:#555;">Ce lien est valable 72 heures. Si tu n'es pas à l'origine de cette inscription, ignore simplement ce message.</p>`,
-  });
-  const text = `Bonjour ${firstName} !
-
-Tu as été inscrit(e) au Secret Santa 2026. Pour confirmer ton adresse e-mail, ouvre ce lien (valable 72 heures) :
-${verifyUrl}
-
-Si tu n'es pas à l'origine de cette inscription, ignore simplement ce message.`;
-  return { subject, html, text };
-}
-
 export function emailChangedNotice({ firstName, newEmailMasked }) {
   const subject = 'Secret Santa 2026 : ton adresse e-mail a été modifiée';
   const html = layout({

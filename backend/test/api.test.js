@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import {
-  addVerifiedParticipants,
+  addParticipants,
   ADMIN_EMAIL,
   codeFromMail,
   createTestContext,
@@ -9,7 +9,6 @@ import {
   PEOPLE,
   receiverFromMail,
   send,
-  tokenFromMail,
   waitForQueue,
 } from './helpers.js';
 
@@ -23,13 +22,13 @@ describe('Scénario complet : tirage, e-mails, révélation', () => {
   beforeAll(async () => {
     ctx = await createTestContext();
     await loginAdmin(ctx.agent);
-    await addVerifiedParticipants(ctx, PEOPLE);
+    await addParticipants(ctx, PEOPLE);
   });
 
-  it('l\'aperçu admin autorise le tirage quand tout est confirmé', async () => {
+  it('l\'aperçu admin autorise le tirage dès que les participants sont ajoutés', async () => {
     const res = await ctx.agent.get('/api/admin/overview');
     expect(res.status).toBe(200);
-    expect(res.body.participants).toMatchObject({ total: 5, verified: 5, unverified: 0 });
+    expect(res.body.participants).toMatchObject({ total: 5, mxInvalid: 0 });
     expect(res.body.canDraw).toBe(true);
   });
 
@@ -173,7 +172,7 @@ describe('Échec d\'envoi et relance sans nouveau tirage', () => {
   beforeAll(async () => {
     ctx = await createTestContext();
     await loginAdmin(ctx.agent);
-    await addVerifiedParticipants(ctx, PEOPLE.slice(0, 3));
+    await addParticipants(ctx, PEOPLE.slice(0, 3));
     ctx.mailer.failFor.add('bruno@example.org');
     await send(ctx.agent, 'post', '/api/admin/draw').send({ confirm: 'TIRAGE' });
     await waitForQueue(ctx);
@@ -284,11 +283,11 @@ describe('Gestion des participants (avant tirage)', () => {
     await loginAdmin(ctx.agent);
   });
 
-  it('ajoute un participant et lui envoie un lien de confirmation', async () => {
+  it('ajoute un participant directement, sans e-mail de confirmation', async () => {
     const res = await send(ctx.agent, 'post', '/api/admin/participants').send({ firstName: 'Zoé', lastName: "O'Brien", email: 'zoe@example.org' });
     expect(res.status).toBe(201);
-    expect(res.body.participant).toMatchObject({ firstName: 'Zoé', lastName: "O'Brien", emailVerified: false, mxStatus: 'ok' });
-    expect(res.body.verification).toBe('sent');
+    expect(res.body.participant).toMatchObject({ firstName: 'Zoé', lastName: "O'Brien", mxStatus: 'ok' });
+    expect(ctx.mailer.sent).toHaveLength(0);
   });
 
   it('refuse les doublons d\'e-mail et de nom', async () => {
@@ -315,24 +314,18 @@ describe('Gestion des participants (avant tirage)', () => {
     expect(res.body.results.map((r) => r.status)).toEqual(['added', 'error', 'added']);
   });
 
-  it('bloque le tirage tant que des adresses ne sont pas confirmées', async () => {
-    const overview = (await ctx.agent.get('/api/admin/overview')).body;
-    expect(overview.canDraw).toBe(false);
-    expect(overview.drawBlockers.join(' ')).toMatch(/non confirmée/);
-    expect((await send(ctx.agent, 'post', '/api/admin/draw').send({ confirm: 'TIRAGE' })).body.error.code).toBe('EMAILS_NOT_VERIFIED');
+  it('aucune route de confirmation n\'existe', async () => {
+    expect((await send(ctx.app, 'post', '/api/confirm-email').send({ token: 'x'.repeat(43) })).status).toBe(404);
   });
 
-  it('changer l\'e-mail prévient l\'ancienne adresse et exige une nouvelle confirmation', async () => {
+  it('changer l\'e-mail prévient l\'ancienne adresse, sans demander de confirmation', async () => {
     const zoe = (await ctx.agent.get('/api/admin/participants')).body.participants.find((p) => p.firstName === 'Zoé');
-    const mail = [...ctx.mailer.sent].reverse().find((m) => m.to === 'zoe@example.org');
-    await send(ctx.app, 'post', '/api/confirm-email').send({ token: tokenFromMail(mail) });
-
     const res = await send(ctx.agent, 'patch', `/api/admin/participants/${zoe.id}`).send({ email: 'zoe.nouvelle@example.org' });
     expect(res.status).toBe(200);
-    expect(res.body.participant.emailVerified).toBe(false);
+    expect(res.body.participant.email).toBe('zoe.nouvelle@example.org');
     const notice = ctx.mailer.sent.find((m) => m.to === 'zoe@example.org' && m.subject.includes('modifiée'));
     expect(notice.text).toContain('zo');
-    expect(ctx.mailer.sent.some((m) => m.to === 'zoe.nouvelle@example.org')).toBe(true);
+    expect(ctx.mailer.sent.some((m) => m.to === 'zoe.nouvelle@example.org')).toBe(false);
   });
 
   it('supprime un participant avant le tirage', async () => {
@@ -341,11 +334,19 @@ describe('Gestion des participants (avant tirage)', () => {
     expect((await send(ctx.agent, 'delete', `/api/admin/participants/${w.id}`)).status).toBe(404);
   });
 
-  it('« vérifier les adresses » relance les confirmations en attente', async () => {
-    ctx.clock.set('2026-12-17T11:00:00Z');
+  it('« vérifier les adresses » refait le contrôle DNS sans envoyer d\'e-mail', async () => {
+    const before = ctx.mailer.sent.length;
     const res = await send(ctx.agent, 'post', '/api/admin/participants/verify');
     expect(res.status).toBe(200);
-    expect(res.body.summary.verificationSent).toBe(2);
+    expect(res.body.summary).toEqual({ checked: 2, mxInvalid: 0 });
+    expect(ctx.mailer.sent.length).toBe(before);
+  });
+
+  it('le tirage est possible sans aucune confirmation', async () => {
+    await send(ctx.agent, 'post', '/api/admin/participants').send({ firstName: 'Victor', lastName: 'Hugo', email: 'victor@example.org' });
+    const overview = (await ctx.agent.get('/api/admin/overview')).body;
+    expect(overview.drawBlockers).toEqual([]);
+    expect(overview.canDraw).toBe(true);
   });
 
   it('règle l\'heure de révélation du 25 décembre', async () => {
@@ -365,12 +366,12 @@ describe('Inscription publique', () => {
 
   const reg = (body) => send(ctx.app, 'post', '/api/register').send(body);
 
-  it('inscrit et envoie un lien de confirmation à usage unique', async () => {
+  it('inscrit immédiatement, sans e-mail de confirmation', async () => {
     const res = await reg({ firstName: 'Léa', lastName: 'Rossi', email: 'lea@example.org' });
     expect(res.status).toBe(202);
-    const token = tokenFromMail(ctx.mailer.sent.at(-1));
-    expect((await send(ctx.app, 'post', '/api/confirm-email').send({ token })).body).toEqual({ ok: true, firstName: 'Léa' });
-    expect((await send(ctx.app, 'post', '/api/confirm-email').send({ token })).status).toBe(400);
+    expect(ctx.mailer.sent).toHaveLength(0);
+    const list = (await ctx.agent.get('/api/admin/participants')).body.participants;
+    expect(list.map((p) => p.firstName)).toEqual(['Léa']);
   });
 
   it('ne révèle pas si une adresse est déjà inscrite', async () => {

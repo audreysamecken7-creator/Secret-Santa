@@ -69,15 +69,7 @@ function ParticipantForm({ initial, onCancel, onSaved, notify }) {
       const res = editing
         ? await api(`/admin/participants/${initial.id}`, { method: 'PATCH', body: form })
         : await api('/admin/participants', { method: 'POST', body: form });
-      const v = res.verification;
-      notify(
-        v === 'sent'
-          ? 'Participant enregistré. Un lien de confirmation lui a été envoyé.'
-          : v === 'failed'
-            ? `Participant enregistré, mais l'e-mail de confirmation n'a pas pu partir${res.verificationError ? ` : ${res.verificationError}` : '.'}`
-            : 'Participant enregistré.',
-        v === 'failed' ? 'error' : 'ok',
-      );
+      notify(editing ? 'Participant modifié.' : `${res.participant.firstName} est inscrit(e).`, 'ok');
       onSaved();
     } catch (err) {
       setErrors(err.details ?? {});
@@ -114,10 +106,10 @@ function ParticipantForm({ initial, onCancel, onSaved, notify }) {
       {field('email', 'E-mail', 'email')}
       {editing && form.email.trim().toLowerCase() !== initial.email.toLowerCase() && (
         <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
-          Changer l'adresse annule sa confirmation : un nouveau lien sera envoyé, et l'ancienne adresse sera prévenue du changement.
+          L'ancienne adresse sera prévenue du changement par e-mail.
         </p>
       )}
-      {!editing && <p className="text-sm text-ink/60">Un lien de confirmation sera envoyé à cette adresse. Le tirage n'est possible qu'une fois toutes les adresses confirmées.</p>}
+      {!editing && <p className="text-sm text-ink/60">Le participant est inscrit immédiatement. Aucun e-mail ne lui est envoyé avant le tirage.</p>}
       {message && <p className="text-sm text-santa">{message}</p>}
       <div className="flex justify-end gap-2 pt-2">
         <button type="button" className={BTN.ghost} onClick={onCancel}>
@@ -196,7 +188,7 @@ function ImportForm({ onDone }) {
     <form onSubmit={submit} className="space-y-4">
       <p className="text-sm text-ink/70">
         Une ligne par participant : <code className="rounded bg-pine/5 px-1">prénom ; nom ; e-mail</code> (séparateur « ; », « , » ou tabulation). Une ligne
-        d'en-tête est ignorée automatiquement. Chaque personne reçoit un lien de confirmation.
+        d'en-tête est ignorée automatiquement. Les personnes sont inscrites immédiatement, sans e-mail.
       </p>
       <div>
         <label htmlFor="import-file" className="adm-label">
@@ -440,10 +432,9 @@ export default function AdminDashboard({ email, onLoggedOut }) {
       <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
         {loadError && <p className="rounded-lg bg-red-50 p-3 text-santa">{loadError}</p>}
 
-        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
           <Stat label="Participants" value={overview.participants.total} />
-          <Stat label="Adresses confirmées" value={overview.participants.verified} tone="text-emerald-700" />
-          <Stat label="En attente de confirmation" value={overview.participants.unverified} tone={overview.participants.unverified ? 'text-amber-600' : 'text-pine'} />
+          <Stat label="Tirage" value={drawDone ? 'Effectué' : 'À lancer'} tone={drawDone ? 'text-emerald-700' : 'text-pine'} />
           {drawDone ? (
             <Stat label="E-mails du tirage" value={`${overview.emails.sent}/${overview.draw.participantCount}`} tone={overview.emails.failed ? 'text-santa' : 'text-emerald-700'} />
           ) : (
@@ -525,9 +516,7 @@ export default function AdminDashboard({ email, onLoggedOut }) {
                         'verify',
                         () => api('/admin/participants/verify', { method: 'POST' }),
                         ({ summary: s }) =>
-                          `${s.checked} adresse(s) vérifiée(s) : ${s.mxInvalid} domaine(s) invalide(s), ${s.verificationSent} lien(s) de confirmation envoyé(s)${
-                            s.verificationFailed ? `, ${s.verificationFailed} échec(s)` : ''
-                          }${s.throttled ? `, ${s.throttled} déjà envoyé(s) il y a moins d'une minute` : ''}.`,
+                          `${s.checked} adresse(s) vérifiée(s) : ${s.mxInvalid ? `${s.mxInvalid} domaine(s) ne reçoivent pas d'e-mails` : 'toutes peuvent recevoir des e-mails'}.`,
                       )
                     }
                   >
@@ -577,14 +566,11 @@ export default function AdminDashboard({ email, onLoggedOut }) {
                       <td className="break-all py-3 pr-3 text-ink/80">{p.email}</td>
                       <td className="py-3 pr-3">
                         <div className="flex flex-wrap gap-1">
-                          {p.emailVerified ? (
-                            <span className="badge bg-emerald-100 text-emerald-800">Confirmée</span>
+                          {p.mxStatus === 'invalid' ? (
+                            <span className="badge bg-red-100 text-red-800">Domaine invalide</span>
                           ) : (
-                            <span className="badge bg-amber-100 text-amber-800" title={p.verificationSentAt ? `Lien envoyé le ${fmt(p.verificationSentAt)}` : 'Aucun lien envoyé'}>
-                              À confirmer
-                            </span>
+                            <span className="badge bg-emerald-100 text-emerald-800">Inscrit(e)</span>
                           )}
-                          {p.mxStatus === 'invalid' && <span className="badge bg-red-100 text-red-800">Domaine invalide</span>}
                         </div>
                       </td>
                       {drawDone && (
@@ -604,18 +590,6 @@ export default function AdminDashboard({ email, onLoggedOut }) {
                         <div className="flex flex-wrap justify-end gap-x-3 gap-y-1">
                           {!drawDone && (
                             <>
-                              {!p.emailVerified && (
-                                <button
-                                  type="button"
-                                  className="adm-link"
-                                  disabled={busyId === p.id}
-                                  onClick={() =>
-                                    action(p.id, () => api(`/admin/participants/${p.id}/verification`, { method: 'POST' }), 'Lien de confirmation renvoyé.')
-                                  }
-                                >
-                                  Renvoyer le lien
-                                </button>
-                              )}
                               <button type="button" className="adm-link" onClick={() => setModal({ type: 'edit', participant: p })}>
                                 Modifier
                               </button>

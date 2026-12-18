@@ -4,11 +4,10 @@ import { GiftScene, Tree } from '../components/Illustrations.jsx';
 import { usePublicStatus } from '../hooks.js';
 
 const STEPS = [
-  { n: '01', title: 'Inscris-toi', text: 'Ton prénom, ton nom et ton adresse e-mail. Rien de plus.' },
-  { n: '02', title: 'Confirme ton adresse', text: 'Un lien t\'est envoyé pour vérifier que le Père Noël pourra bien t\'écrire.' },
-  { n: '03', title: 'Le tirage secret', text: 'Le serveur tire au sort : personne ne tombe sur soi-même, chacun offre et reçoit un seul cadeau.' },
-  { n: '04', title: 'Ton e-mail personnel', text: 'Tu reçois le prénom de la personne à gâter, et un code personnel qui ne sert qu\'à toi.' },
-  { n: '05', title: 'Le 25 décembre', text: 'La page de révélation s\'ouvre : ton cadeau s\'ouvre et la magie se poursuit.' },
+  { n: '01', title: 'Inscris-toi', text: 'Ton prénom, ton nom et ton adresse e-mail. Rien de plus : tu es inscrit(e) tout de suite.' },
+  { n: '02', title: 'Le tirage secret', text: 'Le serveur tire au sort : personne ne tombe sur soi-même, chacun offre et reçoit un seul cadeau.' },
+  { n: '03', title: 'Ton e-mail personnel', text: 'Tu reçois le prénom de la personne à gâter, et un code personnel qui ne sert qu\'à toi.' },
+  { n: '04', title: 'Le 25 décembre', text: 'La page de révélation s\'ouvre : ton cadeau s\'ouvre et la magie se poursuit.' },
 ];
 
 export default function Home() {
@@ -64,7 +63,7 @@ export default function Home() {
           <p className="text-xs uppercase tracking-[0.4em] text-gold">Comment ça marche</p>
           <h2 className="mt-3 font-display text-4xl text-cream sm:text-5xl">Cinq étapes vers la surprise</h2>
         </div>
-        <ol className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-5">
+        <ol className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {STEPS.map((s, i) => (
             <li
               key={s.n}

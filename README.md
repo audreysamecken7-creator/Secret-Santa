@@ -39,7 +39,7 @@ backend/
   scripts/         hash-password.js, generate-key.js
   test/            tests unitaires, d'intégration et de sécurité (Vitest + Supertest)
 frontend/
-  src/pages/       Home, Register, Confirm, Reveal, admin/*
+  src/pages/       Home, Register, Reveal, admin/*
   src/components/  Snowfall, Garland, Countdown, GiftBox, Illustrations, Modal…
 render.yaml        déploiement Render (blueprint)
 frontend/vercel.json  option frontend sur Vercel
@@ -83,8 +83,8 @@ npm run dev               # http://localhost:5173 (proxy /api → :3000)
 
 1. **Organisatrice** : `/admin`, connexion avec `ADMIN_EMAIL` et le mot de passe.
 2. **Ajout des participants** : un par un, par import CSV (`prénom;nom;email`), ou par inscription publique sur `/participer`. Un **code d'invitation** peut être exigé.
-3. Chaque participant **confirme son adresse** via le lien reçu. Le bouton « Vérifier les adresses e-mail » relance le contrôle DNS et renvoie les liens en attente.
-4. **Lancement du tirage** : il faut au moins 3 participants, tous confirmés, puis saisir `TIRAGE` pour valider. Les e-mails partent automatiquement. Les échecs se relancent depuis le tableau de bord, **sans nouveau tirage**.
+3. Il n'y a **pas d'étape de confirmation** : un participant ajouté est inscrit définitivement. Le domaine de chaque adresse est contrôlé (DNS MX) à l'ajout ; le bouton « Vérifier les adresses e-mail » refait ce contrôle. Bien relire les adresses : une faute de frappe empêcherait la personne de recevoir son code.
+4. **Lancement du tirage** : il faut au moins 3 participants, puis saisir `TIRAGE` pour valider. Les e-mails partent automatiquement. Les échecs se relancent depuis le tableau de bord, **sans nouveau tirage**.
 5. **Le 25 décembre** à l'heure choisie par l'organisatrice : chacun ouvre `/revelation`, saisit son e-mail et son code (prérempli via le lien de l'e-mail), et découvre son destinataire.
 
 ---
@@ -96,11 +96,11 @@ cd backend
 npm test
 ```
 
-59 tests couvrent :
+60 tests couvrent :
 
 - **le tirage** : dérangement valide pour n = 2 à 60, test d'uniformité du khi², homonymes ;
 - **la cryptographie** : déchiffrement uniquement avec le bon code, liaison au donneur, taille constante, hachage scrypt ;
-- **le scénario complet** : inscription, confirmation, tirage, un e-mail par personne, permutation sans point fixe, révélation ;
+- **le scénario complet** : inscription immédiate (sans confirmation), tirage, un e-mail par personne, permutation sans point fixe, révélation ;
 - **la confidentialité** : aucune réponse admin ni aucun journal ne contient de code ou de destinataire, base sans clair, file purgée ;
 - **l'irréversibilité** : second tirage refusé ; participants figés ; triggers SQL refusant UPDATE, DELETE et TRUNCATE ;
 - **la date** : verrou côté serveur jusqu'à 23:59:59 le 24/12 (heure de Paris), ouverture à 00:00 ;
@@ -135,7 +135,7 @@ Railway fonctionne de la même façon : un service Node avec la même commande d
 ### Avant le tirage : liste de contrôle
 
 - [ ] Le déploiement et le compte du fournisseur d'e-mails sont gérés par une personne neutre (voir [docs/SECURITY.md §3](docs/SECURITY.md)).
-- [ ] Un e-mail de test (lien de confirmation) arrive bien, pas dans les indésirables.
+- [ ] Les adresses ont été relues (pas de faute de frappe) et l'envoi d'e-mails fonctionne : faire un essai en modifiant sa propre adresse dans l'admin (l'ancienne adresse reçoit un avis).
 - [ ] L'heure de révélation est réglée dans l'admin.
 - [ ] Le nombre de participants affiché sur la page d'accueil correspond au groupe réel.
 
@@ -147,14 +147,13 @@ Railway fonctionne de la même façon : un service Node avec la même commande d
 |---|---|---|---|
 | GET | `/api/status` | public | Heure serveur, dates, état des inscriptions |
 | POST | `/api/register` | public | Inscription (réponse identique si l'adresse existe déjà) |
-| POST | `/api/confirm-email` | public | Confirmation d'adresse |
 | GET | `/api/reveal/status` | public | Verrou de révélation (horloge serveur) |
 | POST | `/api/reveal` | e-mail + code | Destinataire du seul participant authentifié |
 | POST | `/api/admin/login` / `logout` | — | Session organisatrice |
 | GET | `/api/admin/overview`, `/participants` | admin | Compteurs, participants, statuts d'envoi |
 | POST/PATCH/DELETE | `/api/admin/participants[/:id]` | admin | Gestion avant tirage |
 | POST | `/api/admin/participants/import` | admin | Import CSV |
-| POST | `/api/admin/participants/verify` | admin | Contrôle DNS + relance des confirmations |
+| POST | `/api/admin/participants/verify` | admin | Nouveau contrôle DNS des adresses |
 | PUT | `/api/admin/settings` | admin | Heure de révélation, inscriptions, code d'invitation |
 | POST | `/api/admin/draw` | admin | Tirage unique (`{ "confirm": "TIRAGE" }`) |
 | POST | `/api/admin/emails/:id/retry`, `/emails/retry-failed` | admin | Relance des envois en échec |

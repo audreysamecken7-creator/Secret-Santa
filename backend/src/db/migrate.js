@@ -14,6 +14,16 @@ export async function migrate(db, config) {
     'INSERT INTO settings (id, reveal_at) VALUES (1, $1) ON CONFLICT (id) DO NOTHING',
     [defaultRevealAt],
   );
+  // Plus d'étape de confirmation par e-mail : les participants déjà ajoutés sont inscrits
+  // d'office et les anciens liens de confirmation deviennent inutilisables.
+  // (Uniquement avant le tirage : la liste est ensuite figée par les triggers.)
+  await db.query(
+    `UPDATE participants
+        SET email_verified_at = COALESCE(email_verified_at, now()),
+            verification_token_hash = NULL, verification_expires_at = NULL
+      WHERE (email_verified_at IS NULL OR verification_token_hash IS NOT NULL)
+        AND NOT EXISTS (SELECT 1 FROM draw_state WHERE id = 1 AND drawn_at IS NOT NULL)`,
+  );
 }
 
 // Exécution directe : `npm run db:migrate`

@@ -25,13 +25,8 @@ export function publicRouter({ db, config, clock, services, limiters }) {
     await services.participants.register(req.body ?? {});
     res.status(202).json({
       ok: true,
-      message: 'Si cette adresse est valide, un e-mail de confirmation vient de t\'être envoyé. Pense à vérifier tes indésirables.',
+      message: 'Ton inscription est enregistrée.',
     });
-  });
-
-  router.post('/confirm-email', limiters.confirm, async (req, res) => {
-    const { firstName } = await services.participants.confirmEmail(req.body?.token);
-    res.json({ ok: true, firstName });
   });
 
   return router;

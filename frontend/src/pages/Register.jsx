@@ -37,17 +37,17 @@ export default function Register() {
     content = <div className="mx-auto h-64 max-w-md animate-pulse rounded-3xl bg-white/5" />;
   } else if (done) {
     content = (
-      <div className="text-center">
+      <div className="pt-20 text-center">
         <Envelope open>
           <span>
-            Vérifie
+            C'est
             <br />
-            ta boîte mail ✦
+            noté ✦
           </span>
         </Envelope>
-        <h2 className="mt-8 font-display text-3xl text-gold-light">Presque fini !</h2>
+        <h2 className="mt-8 font-display text-3xl text-gold-light">Tu es inscrit(e) ! 🎄</h2>
         <p className="mx-auto mt-3 max-w-md text-cream/80">{done}</p>
-        <p className="mx-auto mt-2 max-w-md text-sm text-cream/60">Clique sur le lien reçu pour confirmer ta participation (valable 72 heures).</p>
+        <p className="mx-auto mt-2 max-w-md text-sm text-cream/60">Tu n'as rien d'autre à faire : le jour du tirage, tu recevras par e-mail ton code de révélation.</p>
         <Link to="/" className="btn-ghost mt-8">
           Retour à l'accueil
         </Link>
@@ -109,7 +109,7 @@ export default function Register() {
           {submitting ? 'Envoi en cours…' : 'Je participe 🎁'}
         </button>
         <p className="text-center text-xs leading-relaxed text-cream/50">
-          Ton adresse sert uniquement à t'envoyer le lien de confirmation et ton attribution secrète.
+          Ton adresse sert uniquement à t'envoyer ton code de révélation le jour du tirage.
         </p>
       </form>
     );
