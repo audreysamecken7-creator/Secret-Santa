@@ -11,7 +11,7 @@ function Tile({ value, label }) {
 }
 
 /** Compte à rebours basé sur l'heure du serveur (offset). */
-export default function Countdown({ target, offset = 0, onDone, doneLabel = 'C\'est le grand jour !' }) {
+export default function Countdown({ target, offset = 0, onDone, doneLabel = 'C\'est le grand jour !', alignStartOnDesktop = false }) {
   const t = useCountdown(target, offset);
   const done = Boolean(t?.done);
   useEffect(() => {
